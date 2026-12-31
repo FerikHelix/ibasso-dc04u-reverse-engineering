@@ -1,0 +1,48 @@
+schema: spec-enchanted
+
+context: |
+  This project reverse engineers the iBasso DC04U firmware. Primary target:
+  DC04U_3.76_firmware/DC04U_V3.76.bin (621008 bytes, SHA-256
+  fc8914cbace2eddaaa5ba2fa445d32e6651f8ed7e83325ee4256929c0af851ed).
+  Companion files: odt_usb_downloader_v1.2.6.exe and README.pdf in the same folder.
+
+  Treat the firmware and updater as evidence. Do not modify originals, execute
+  the Windows updater, flash hardware, or access a connected device without
+  explicit user approval.
+
+  Use REA (the reverse-engineer-anything skill/MCP) for binary, firmware, and
+  updater claims. Separate observed facts from inferences and unknowns, and cite
+  file offsets, hashes, and REA Evidence IDs where applicable. Verify that
+  required analysis tools (for example Binwalk, Unblob, or Ghidra) are available
+  before relying on them.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
