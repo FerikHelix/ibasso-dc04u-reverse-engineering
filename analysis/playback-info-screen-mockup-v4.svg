@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 160 80" shape-rendering="crispEdges" text-rendering="geometricPrecision">
+  <!-- Flat near-black OLED background, four-row 20x20 font1 layout; no glow/gradients/rounded cards/icons. -->
+  <rect width="160" height="80" fill="#070605"/>
+
+  <!-- Row 0 cell y=0 (ink y=3..16): source token, format, right-aligned filter. -->
+  <text x="4" y="16" textLength="59" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">AUDIO</text>
+  <text x="68" y="16" textLength="40" lengthAdjust="spacing" fill="#b9d9e8" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">PCM</text>
+  <text x="123" y="16" textLength="33" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">Fast</text>
+
+  <!-- 1 px divider rule in the row 0/1 gap. -->
+  <rect x="4" y="17" width="152" height="1" fill="#2f281e"/>
+
+  <!-- Row 1 cell y=18 (ink y=21..34): right-aligned label pair. -->
+  <text x="4" y="34" textLength="44" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">RATE</text>
+  <text x="67" y="34" textLength="89" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">BIT DEPTH</text>
+
+  <!-- Row 2 cell y=36 (ink y=39..52): sample rate value, right-aligned bit depth. -->
+  <text x="9" y="52" textLength="50" lengthAdjust="spacing" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">96000</text>
+  <text x="100" y="52" textLength="56" lengthAdjust="spacing" fill="#ffb000" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">24-BIT</text>
+
+  <!-- 1 px divider rule in the row 2/3 gap. -->
+  <rect x="4" y="53" width="152" height="1" fill="#2f281e"/>
+
+  <!-- Row 3 cell y=54 (ink y=57..70): gain label/value, volume label/value. -->
+  <text x="4" y="70" textLength="45" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">GAIN</text>
+  <text x="54" y="70" textLength="14" lengthAdjust="spacing" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">H</text>
+  <text x="88" y="70" textLength="36" lengthAdjust="spacing" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">VOL</text>
+  <text x="136" y="70" textLength="20" lengthAdjust="spacing" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700">72</text>
+
+  <!-- Volume bar y=74..77 (4 px), 3 px after row 3 ink, 2 px bottom margin; representative 72% fill = 48 px. -->
+  <rect x="88" y="74" width="68" height="4" fill="#242018"/>
+  <rect x="88" y="74" width="48" height="4" fill="#ffb000"/>
+  <rect x="105" y="74" width="1" height="4" fill="#070605"/>
+  <rect x="122" y="74" width="1" height="4" fill="#070605"/>
+  <rect x="139" y="74" width="1" height="4" fill="#070605"/>
+</svg>

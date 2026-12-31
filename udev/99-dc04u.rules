@@ -1,0 +1,9 @@
+# DC04U USB permissions for tools/dc04u_linux_flash.py
+# Install: sudo install -m 0644 udev/99-dc04u.rules /etc/udev/rules.d/99-dc04u.rules
+#          sudo udevadm control --reload-rules && sudo udevadm trigger
+#          sudo usermod -aG plugdev "$USER"   # then log out/in
+#
+# Recovered updater bootrom target (VID/PID from updater static analysis).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0666", ATTR{idProduct}=="0888", MODE="0660", GROUP="plugdev"
+# Documented DC04U normal-mode VID/PID (reset behavior inferred/unknown).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0661", ATTR{idProduct}=="0883", MODE="0660", GROUP="plugdev"

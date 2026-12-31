@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Offline playback-info screen patch generator for DC04U v3.76 firmware.
 
-This module builds a deterministic, same-size CPU-section patch using the
-existing display helpers, the approved v3 flat typographic layout adapted to
-the actual 160x80 display and the documented 20x20 ASCII font, the observed
-playback state fields, and explicit ``--`` placeholders for unavailable
-values. It delegates image generation, checksum updates, validation, and
-manifest provenance to ``dc04u_firmware_patch.py`` and always writes into a
-fresh temporary directory.
+This module builds a deterministic, same-size CPU-section patch for the
+compact-font v5 playback-info screen. It uses the firmware's existing compact
+font (selector 2, table ``0x1A9B4``, 8-pixel advance, 16-row cell), the
+observed playback state fields, and explicit ``--`` placeholders for
+unavailable values. It also gates the volume OSD redraw/open call sites so
+volume keys redraw the playback-info screen when that screen is active while
+preserving the original volume OSD on other screens. Image generation,
+checksum updates, validation, and manifest provenance are delegated to
+``dc04u_firmware_patch.py``; candidates are always written into a fresh
+temporary directory.
 """
 
 from __future__ import annotations
@@ -53,14 +56,20 @@ HELPER_DRAW_TEXT = 0x48004C54
 HELPER_STRING_WIDTH = 0x48004258
 HELPER_FORMAT_INT = 0x48007648
 HELPER_FRAME_RECT = 0x48004548
-FONT_ASCII_20 = 1  # 0x40D0 selector 1 -> 20x20 ASCII table 0x1AF6C/stride 61
-FONT_ADVANCE_REF = 8  # 0x40D0 selector 2 compact font advance (not used here)
+HELPER_PLAYBACK_REDRAW = 0x48005558
+HELPER_VOLUME_HANDLER = 0x480077F8
+HELPER_VOLUME_OPEN = 0x480077B0
+HELPER_VOLUME_OSD = 0x480076AC
+HELPER_BACKLIGHT_ON = 0x48004068
+VOLUME_KEY_EPILOGUE = 0x48005164
+FONT_COMPACT = 2  # 0x40D0 selector 2 -> compact table 0x1A9B4/stride 16
+FONT2_ADVANCE = 8
+FONT2_ROWS = 16
 
 # Existing firmware strings/tables reused in place.
 STR_VOL_ADDR = 0x4801A6A0
 STR_PCM_ADDR = 0x4801A6A4
 STR_DSD_ADDR = 0x4801A6B0
-STR_COAX_ADDR = 0x4801A660
 FILTER_TABLE_ADDR = 0x4801A624
 FILTER_STRIDE = 5
 FILTER_COUNT = 5
@@ -92,33 +101,41 @@ COLOR_PALE_BLUE = 0xBEDD  # ~#B9D9E8
 COLOR_DIVIDER = 0x2943  # ~#2F281E
 COLOR_BAR_BACKGROUND = 0x2103  # ~#242018
 
-# Adapted v3 160x80 layout using the mapped 20x20 ASCII font (font selector 1,
-# glyph table 0x1AF6C, 61-byte stride; uppercase/digit ink rows cell_y+3..16).
-# Margins are x=4 and right edge x=156 (usable width 152), matching the
-# approved v3 adaptation in analysis/playback-ui-map.md section 6.
+# Compact-font v5 layout on 160x80 using selector 2 (table 0x1A9B4, 8-pixel
+# fixed advance, 8-pixel-wide x 16-row cell). Used glyph ink stays in cell
+# rows 3..11 (only '/' in LL/F and LL/S reaches row 12). Margins x=4..156.
 MARGIN_LEFT = 4
 MARGIN_RIGHT = 156
-ROW_HEADER_Y = 0
-ROW_LABELS_Y = 15
-ROW_VALUES_Y = 30
-ROW_BOTTOM_LABELS_Y = 45
-ROW_BOTTOM_VALUES_Y = 59
-RULE_HEADER_Y = 17
-RULE_MID_Y = 47
-BIT_DEPTH_LABEL_X = 67
-GAIN_LABEL_X = 60
-VOL_LABEL_X = 120
-COAX_X = 32
-VOLUME_BAR_X0 = 88
+ROW_HEADER_Y = 1  # format left, filter right; ink rows 4..12/13
+ROW_LABELS_Y = 19  # RATE, BIT DEPTH; ink rows 22..30
+ROW_VALUES_Y = 33  # rate, bit depth; ink rows 36..44
+ROW_BOTTOM_LABELS_Y = 52  # GAIN/value, VOL/value; ink rows 55..63
+RULE_HEADER_Y = 17  # 1 px divider in the row 0/1 gap
+RULE_MID_Y = 50  # 1 px divider in the row 2/3 gap
+BIT_DEPTH_LABEL_X = MARGIN_RIGHT - len("BIT DEPTH") * FONT2_ADVANCE  # 84
+FORMAT_X = MARGIN_LEFT
+GAIN_LABEL_X = 4
+GAIN_VALUE_X = 44
+VOL_LABEL_X = 84
+VOLUME_BAR_X0 = 84
 VOLUME_BAR_X1 = 156
-VOLUME_BAR_Y0 = 76
-VOLUME_BAR_Y1 = 80
-VOLUME_BAR_WIDTH = VOLUME_BAR_X1 - VOLUME_BAR_X0
-VOLUME_BAR_SEGMENTS = (105, 122, 139)
+VOLUME_BAR_Y0 = 69
+VOLUME_BAR_Y1 = 74  # 5 px bar rows 69..73, 6 px bottom margin
+VOLUME_BAR_WIDTH = VOLUME_BAR_X1 - VOLUME_BAR_X0  # 72
+VOLUME_BAR_SEGMENTS = (102, 120, 138)
+
+# Volume-handler call sites retargeted to the gated cave stubs.
+VOLUME_UP_CALL_FILE_OFFSET = 0x7830
+VOLUME_DOWN_CALL_FILE_OFFSET = 0x7864
+VOLUME_OPEN_CALL_1_FILE_OFFSET = 0x516C
+VOLUME_OPEN_CALL_2_FILE_OFFSET = 0x5184
+ORIGINAL_VOLUME_UP_CALL_HEX = "eff0dfe7"
+ORIGINAL_VOLUME_DOWN_CALL_HEX = "eff09fe4"
+ORIGINAL_VOLUME_OPEN_CALL_1_HEX = "ef204064"
+ORIGINAL_VOLUME_OPEN_CALL_2_HEX = "ef20c062"
 
 # New ASCII strings stored in the verified CPU zero cave.
 CAVE_STRINGS: tuple[tuple[str, bytes], ...] = (
-    ("PLAYBACK", b"PLAYBACK\x00"),
     ("RATE", b"RATE\x00"),
     ("BIT_DEPTH", b"BIT DEPTH\x00"),
     ("GAIN", b"GAIN\x00"),
@@ -266,6 +283,12 @@ class _Assembler:
     def addi(self, rd: str, rs1: str, imm: int) -> None:
         self.emit(_encode_i(0x13, _r(rd), 0, _r(rs1), imm))
 
+    def andi(self, rd: str, rs1: str, imm: int) -> None:
+        self.emit(_encode_i(0x13, _r(rd), 7, _r(rs1), imm))
+
+    def ori(self, rd: str, rs1: str, imm: int) -> None:
+        self.emit(_encode_i(0x13, _r(rd), 6, _r(rs1), imm))
+
     def li(self, rd: str, value: int) -> None:
         hi, lo = _split_constant(value)
         if hi == 0:
@@ -382,7 +405,7 @@ class _Assembler:
 
 
 def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, bytes], int]:
-    """Assemble the renderer, entry stub, and place new strings in the cave."""
+    """Assemble the renderer, entry/volume stubs, and strings in the cave."""
     asm = _Assembler(CAVE_CODE_VADDR)
     asm.add_external_label("H_FILL", HELPER_FILL_RECT)
     asm.add_external_label("H_COLOR", HELPER_SET_COLOR)
@@ -392,6 +415,12 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.add_external_label("H_WIDTH", HELPER_STRING_WIDTH)
     asm.add_external_label("H_FMT", HELPER_FORMAT_INT)
     asm.add_external_label("H_FRAME", HELPER_FRAME_RECT)
+    asm.add_external_label("H_REDRAW", HELPER_PLAYBACK_REDRAW)
+    asm.add_external_label("H_VOL_HANDLER", HELPER_VOLUME_HANDLER)
+    asm.add_external_label("H_VOL_OPEN", HELPER_VOLUME_OPEN)
+    asm.add_external_label("H_VOL_OSD", HELPER_VOLUME_OSD)
+    asm.add_external_label("H_BACKLIGHT", HELPER_BACKLIGHT_ON)
+    asm.add_external_label("VOL_KEY_EPILOGUE", VOLUME_KEY_EPILOGUE)
 
     # Extended-path entry side effect: original 0x5ADC writes state+1 = 100.
     asm.label("EXT_STUB")
@@ -417,24 +446,19 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("a0", 0)
     asm.call_label("ra", "H_FILL")
 
-    # Force horizontal paint state and select the 20x20 ASCII font (selector 1).
+    # Force horizontal paint state and select the compact 8x16 font (selector 2).
     asm.li("a0", 0)
     asm.call_label("ra", "H_ROT")
-    asm.li("a0", FONT_ASCII_20)
+    asm.li("a0", FONT_COMPACT)
     asm.call_label("ra", "H_FONT")
 
     # Playback state base and nested config pointer.
     asm.li("s0", STATE_BASE_ADDR)
     asm.lw("s1", "s0", CONFIG_POINTER_OFFSET)
 
-    # Muted header/labels and filter token (right-aligned to the right margin).
+    # Muted labels and filter token (right-aligned to the right margin).
     asm.li("a0", COLOR_MUTED)
     asm.call_label("ra", "H_COLOR")
-
-    asm.li_label("a2", "STR_PLAYBACK")
-    asm.li("a1", ROW_HEADER_Y)
-    asm.li("a0", MARGIN_LEFT)
-    asm.call_label("ra", "H_TEXT")
 
     asm.li_label("s2", "STR_PLACEHOLDER")
     asm.beq("s1", "zero", "FILTER_RIGHT")
@@ -475,7 +499,7 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("a0", VOL_LABEL_X)
     asm.call_label("ra", "H_TEXT")
 
-    # Register the v3 flat divider/rules drawn with the rectangle fill helper.
+    # Flat 1 px divider rules drawn in the row gaps.
     asm.li("a4", COLOR_DIVIDER)
     asm.li("a3", RULE_HEADER_Y + 1)
     asm.li("a2", MARGIN_RIGHT)
@@ -540,21 +564,10 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("a0", COLOR_PALE_BLUE)
     asm.call_label("ra", "H_COLOR")
     asm.mv("a2", "s3")
-    asm.li("a1", ROW_BOTTOM_LABELS_Y)
-    asm.li("a0", MARGIN_LEFT)
+    asm.li("a1", ROW_HEADER_Y)
+    asm.li("a0", FORMAT_X)
     asm.call_label("ra", "H_TEXT")
 
-    # Preserve the existing special COAX source indicator when config+22 == 2.
-    asm.beq("s1", "zero", "SKIP_COAX")
-    asm.lbu("t0", "s1", 22)
-    asm.li("t1", 2)
-    asm.bne("t0", "t1", "SKIP_COAX")
-    asm.li("a2", STR_COAX_ADDR)
-    asm.li("a1", ROW_BOTTOM_VALUES_Y)
-    asm.li("a0", COAX_X)
-    asm.call_label("ra", "H_TEXT")
-
-    asm.label("SKIP_COAX")
     # Bit depth is only meaningful for PCM (format 1); DoP/DSD/unknown formats
     # show "--" regardless of 0x1143D8 because format updates do not rewrite it.
     asm.li_label("s2", "STR_PLACEHOLDER")
@@ -605,8 +618,8 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("a0", COLOR_WARM_WHITE)
     asm.call_label("ra", "H_COLOR")
     asm.mv("a2", "s2")
-    asm.li("a1", ROW_BOTTOM_VALUES_Y)
-    asm.li("a0", MARGIN_LEFT)
+    asm.li("a1", ROW_BOTTOM_LABELS_Y)
+    asm.li("a0", GAIN_VALUE_X)
     asm.call_label("ra", "H_TEXT")
 
     # Volume from config+14: 0..100 valid, anything else -> "--" / empty bar.
@@ -630,7 +643,7 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("t0", MARGIN_RIGHT)
     asm.sub("a0", "t0", "a0")
     asm.mv("a2", "s2")
-    asm.li("a1", ROW_BOTTOM_VALUES_Y)
+    asm.li("a1", ROW_BOTTOM_LABELS_Y)
     asm.call_label("ra", "H_TEXT")
     asm.j("VOL_BAR")
 
@@ -641,7 +654,7 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.li("t0", MARGIN_RIGHT)
     asm.sub("a0", "t0", "a0")
     asm.mv("a2", "s2")
-    asm.li("a1", ROW_BOTTOM_VALUES_Y)
+    asm.li("a1", ROW_BOTTOM_LABELS_Y)
     asm.call_label("ra", "H_TEXT")
 
     asm.label("VOL_BAR")
@@ -689,6 +702,47 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
     asm.addi("sp", "sp", 64)
     asm.jalr("zero", "ra", 0)
 
+    # Volume OSD redraw call gate (retargeted from 0x7830/0x7864 jal 0x76ac).
+    asm.label("VOL_REDRAW_STUB")
+    asm.li("t0", STATE_BASE_ADDR)
+    asm.lbu("t1", "t0", 0)
+    asm.andi("t1", "t1", 7)
+    asm.li("t2", 3)
+    asm.bne("t1", "t2", "VOL_REDRAW_OSD")
+    asm.addi("sp", "sp", -16)
+    asm.sw("ra", "sp", 12)
+    asm.call_label("ra", "H_REDRAW")
+    asm.lw("ra", "sp", 12)
+    asm.addi("sp", "sp", 16)
+    asm.jalr("zero", "ra", 0)
+
+    asm.label("VOL_REDRAW_OSD")
+    asm.li("a0", 0)
+    asm.j("H_VOL_OSD")
+
+    # Volume screen open gate (retargeted from 0x516c/0x5184 jal 0x77b0).
+    asm.label("VOL_OPEN_STUB")
+    asm.li("t0", STATE_BASE_ADDR)
+    asm.lbu("t1", "t0", 0)
+    asm.andi("t2", "t1", 7)
+    asm.li("t3", 3)
+    asm.bne("t2", "t3", "VOL_OPEN_OSD")
+    asm.call_label("ra", "H_VOL_HANDLER")
+    asm.li("t0", STATE_BASE_ADDR)
+    asm.lbu("t1", "t0", 0)
+    asm.andi("t2", "t1", 8)
+    asm.bne("t2", "zero", "VOL_OPEN_WOKEN")
+    asm.call_label("ra", "H_BACKLIGHT")
+    asm.li("t0", STATE_BASE_ADDR)
+    asm.lbu("t1", "t0", 0)
+    asm.ori("t1", "t1", 8)
+    asm.sb("t1", "t0", 0)
+    asm.label("VOL_OPEN_WOKEN")
+    asm.j("VOL_KEY_EPILOGUE")
+
+    asm.label("VOL_OPEN_OSD")
+    asm.call_label("zero", "H_VOL_OPEN")
+
     code_length = 4 * len(asm.words)
     string_offsets: dict[str, int] = {}
     cursor = code_length
@@ -704,19 +758,16 @@ def _build_code() -> tuple[bytes, dict[str, int], dict[str, int], dict[str, byte
         )
     labels = {
         name: asm.labels[name]
-        for name in ("EXT_STUB", "COMMON", *(f"STR_{n}" for n, _ in CAVE_STRINGS))
+        for name in (
+            "EXT_STUB",
+            "COMMON",
+            "VOL_REDRAW_STUB",
+            "VOL_OPEN_STUB",
+            *(f"STR_{n}" for n, _ in CAVE_STRINGS),
+        )
     }
-    string_bytes = {
-        name: data
-        for name, data in CAVE_STRINGS
-    }
-    return (
-        code_bytes,
-        labels,
-        string_offsets,
-        string_bytes,
-        total_length,
-    )
+    string_bytes = {name: data for name, data in CAVE_STRINGS}
+    return (code_bytes, labels, string_offsets, string_bytes, total_length)
 
 
 _CODE_BYTES, _CAVE_LABELS, _STRING_OFFSETS, _STRING_BYTES, _CAVE_PAYLOAD_LENGTH = (
@@ -724,9 +775,13 @@ _CODE_BYTES, _CAVE_LABELS, _STRING_OFFSETS, _STRING_BYTES, _CAVE_PAYLOAD_LENGTH 
 )
 
 
-def _entry_jal_bytes(entry_address: int, target_address: int) -> bytes:
-    word = _encode_j(0, target_address - entry_address)
+def _jal_bytes(rd: int, entry_address: int, target_address: int) -> bytes:
+    word = _encode_j(rd, target_address - entry_address)
     return word.to_bytes(4, "little")
+
+
+def _entry_jal_bytes(entry_address: int, target_address: int) -> bytes:
+    return _jal_bytes(0, entry_address, target_address)
 
 
 COMPACT_ENTRY_PATCH = _entry_jal_bytes(
@@ -735,6 +790,59 @@ COMPACT_ENTRY_PATCH = _entry_jal_bytes(
 EXTENDED_ENTRY_PATCH = _entry_jal_bytes(
     CPU_ENTRY_EXTENDED, _CAVE_LABELS["EXT_STUB"]
 )
+VOLUME_UP_REDRAW_CALL_PATCH = _jal_bytes(
+    1, CPU_LOAD_BASE + VOLUME_UP_CALL_FILE_OFFSET,
+    _CAVE_LABELS["VOL_REDRAW_STUB"],
+)
+VOLUME_DOWN_REDRAW_CALL_PATCH = _jal_bytes(
+    1, CPU_LOAD_BASE + VOLUME_DOWN_CALL_FILE_OFFSET,
+    _CAVE_LABELS["VOL_REDRAW_STUB"],
+)
+VOLUME_OPEN_CALL_1_PATCH = _jal_bytes(
+    1, CPU_LOAD_BASE + VOLUME_OPEN_CALL_1_FILE_OFFSET,
+    _CAVE_LABELS["VOL_OPEN_STUB"],
+)
+VOLUME_OPEN_CALL_2_PATCH = _jal_bytes(
+    1, CPU_LOAD_BASE + VOLUME_OPEN_CALL_2_FILE_OFFSET,
+    _CAVE_LABELS["VOL_OPEN_STUB"],
+)
+
+
+def _volume_call_operations() -> list[dict]:
+    return [
+        {
+            "offset": VOLUME_UP_CALL_FILE_OFFSET,
+            "replacement_hex": VOLUME_UP_REDRAW_CALL_PATCH.hex(),
+            "comment": (
+                "Volume-up OSD redraw call 0x48007830 -> gated playback redraw "
+                "or original 0x76ac in cave"
+            ),
+        },
+        {
+            "offset": VOLUME_DOWN_CALL_FILE_OFFSET,
+            "replacement_hex": VOLUME_DOWN_REDRAW_CALL_PATCH.hex(),
+            "comment": (
+                "Volume-down OSD redraw call 0x48007864 -> gated playback "
+                "redraw or original 0x76ac in cave"
+            ),
+        },
+        {
+            "offset": VOLUME_OPEN_CALL_1_FILE_OFFSET,
+            "replacement_hex": VOLUME_OPEN_CALL_1_PATCH.hex(),
+            "comment": (
+                "Volume OSD open call 0x4800516c -> gated playback volume "
+                "handler or original 0x77b0 in cave"
+            ),
+        },
+        {
+            "offset": VOLUME_OPEN_CALL_2_FILE_OFFSET,
+            "replacement_hex": VOLUME_OPEN_CALL_2_PATCH.hex(),
+            "comment": (
+                "Volume OSD open call 0x48005184 -> gated playback volume "
+                "handler or original 0x77b0 in cave"
+            ),
+        },
+    ]
 
 
 def build_patch_spec(source_bytes: bytes | None = None) -> dict:
@@ -762,8 +870,9 @@ def build_patch_spec(source_bytes: bytes | None = None) -> dict:
             "offset": CAVE_CODE_FILE_OFFSET,
             "replacement_hex": _CODE_BYTES.hex(),
             "comment": (
-                "Shared playback info renderer + extended entry stub using "
-                "standard RV32 instructions in verified zero cave"
+                "Shared compact-font playback info renderer, extended entry "
+                "stub, and gated volume OSD/open stubs using standard RV32 "
+                "instructions in verified zero cave"
             ),
         },
     ]
@@ -776,6 +885,7 @@ def build_patch_spec(source_bytes: bytes | None = None) -> dict:
                 "comment": f"New playback info string {name} in zero cave",
             }
         )
+    operations.extend(_volume_call_operations())
     return {"operations": operations}
 
 
@@ -803,6 +913,14 @@ def validate_source_bytes(source_bytes: bytes) -> dict:
         raise fw_patch.PatchError("Original compact playback entry bytes changed")
     if source_bytes[ENTRY_EXTENDED_FILE_OFFSET : ENTRY_EXTENDED_FILE_OFFSET + 4].hex() != ORIGINAL_EXTENDED_ENTRY_HEX:
         raise fw_patch.PatchError("Original extended playback entry bytes changed")
+    for label, offset, expected in (
+        ("volume-up OSD redraw call", VOLUME_UP_CALL_FILE_OFFSET, ORIGINAL_VOLUME_UP_CALL_HEX),
+        ("volume-down OSD redraw call", VOLUME_DOWN_CALL_FILE_OFFSET, ORIGINAL_VOLUME_DOWN_CALL_HEX),
+        ("volume-screen open call 1", VOLUME_OPEN_CALL_1_FILE_OFFSET, ORIGINAL_VOLUME_OPEN_CALL_1_HEX),
+        ("volume-screen open call 2", VOLUME_OPEN_CALL_2_FILE_OFFSET, ORIGINAL_VOLUME_OPEN_CALL_2_HEX),
+    ):
+        if source_bytes[offset : offset + 4].hex() != expected:
+            raise fw_patch.PatchError(f"Original {label} bytes changed at {offset:#x}")
     cave = source_bytes[CAVE_START_FILE_OFFSET : CAVE_END_FILE_OFFSET + 1]
     if any(cave):
         raise fw_patch.PatchError("Verified zero cave contains nonzero source bytes")
