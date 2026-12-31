@@ -28,6 +28,14 @@ Original-artifact digests checked at integration:
 | `analysis/cpu-firmware.md` | RISC-V architecture, entry path, memory/code/data map, observed configuration strings, plaintext/encryption status, and evidence ledger. |
 | `analysis/mod-blob.md` | MOD entropy, Binwalk, strings, architecture-candidate results, unclassified-data decision, unknowns, and next static probes. |
 | `analysis/updater-protocol.md` | SFX/7z package inventory, `.NET` and native HID analysis, command/message surface, encryption form, safety boundary, and open protocol unknowns. |
+| `tools/dc04u_firmware_patch.py` | Safe offline patch/repacker with checksum updates, validation, manifest generation, and replay/verification. |
+| `tests/test_dc04u_firmware_patch.py` | Tests for safe patching, output refusal, checksum propagation, bounds validation, and manifest replay. |
+| `analysis/playback-ui-map.md` | Playback/status renderer map, 160x80 display geometry, font metrics, helper paths, custom instruction inventory, zero-space map, and adapted v3 coordinates. |
+| `analysis/playback-state-map.md` | Playback state/config fields, format/sample-rate flow, bit-depth storage, gain/amp paths, and placeholders/unknowns. |
+| `tools/playback_info_patch.py` | Deterministic playback-info screen patch generator using the existing display helpers and zero cave. |
+| `tests/test_playback_info_patch.py` | Patch structure, static code/string checks, RV32-emulated layout/placeholder behavior, preservation, and manifest replay tests. |
+| `analysis/playback-info-patch.md` | Final adapted v3 layout, exact entry/cave/string changes, field sources, placeholder behavior, evidence, and limits. |
+| `analysis/playback-info-screen-mockup-v3.svg` / `.png` | Approved flat typographic playback-info UI visual target. |
 | `analysis/evidence-index.md` | This integration index of confirmed findings and open questions. |
 
 ## Confirmed findings
@@ -120,6 +128,16 @@ Original-artifact digests checked at integration:
   `ev_c75dd24fce980b3a0b627ba72fcb74ff33967f2f3632e6713fd27f8ee9db2519`,
   `ev_9c324c5df7ddfbe689845ab113e59aa4be51c9090fc7fd88d4073b970dac0c86`.
 
+### Playback info screen mapping and patch
+
+- The display is `160x80` with a `320`-byte row stride (inferred RGB565 16-bit pixels). The existing playback/status renderers are at `0x48005940` (compact) and `0x48005ADC` (extended), with wrappers/timer paths selecting them by theme/config state. Font selector `0x480040D0` has three paths: `0` selects 20x20 font0 at `0x1EACC`/stride 401, `2` selects compact 16x8 font2 at `0x1A9B4`/stride 16 via helper `0x48004138` (the old renderers' `li a0,2` selection), and other nonzero (`1`) selects 20x20 ASCII font1 at `0x1AF6C`/stride 61 (used by the patch's adapted layout).
+- Existing playback data sources: state base `0x114394`, config pointer at state `+12` to `0x10D437`, volume `config+14`, gain `config+7` (`0/1/2` -> `L/M/H` via RAM `0x1004D8`), filter `config+4`, format `state+24` (`1 PCM`, `2 DoP`, `3 DSD`), rate index `state+25`, source `config+22`, and bit depth dword at `0x1143D8` with observed `16/24/32` writes.
+- Bit depth display is gated by active format: `16-BIT`/`24-BIT`/`32-BIT` appears only when `state+24 == 1` (PCM) and `0x1143D8` is exactly 16/24/32; format `2` (DoP), `3` (DSD), and `0`/invalid/unsupported always show `--` regardless of `0x1143D8` because format updates do not rewrite bit depth.
+- No combined amp/class mode field exists; the patch displays the observed gain selection (`L/M/H`) and uses explicit `--` placeholders for missing/unavailable values (`--` also covers unsupported format/rate/filter/depth/volume states and non-PCM bit depth).
+- The approved v3 flat typographic layout is implemented offline by redirecting both playback renderer entries to a shared standard-RV32I/M renderer in the verified zero cave `0x191EC..0x19653` (1128 bytes, 282 words), plus new strings at `0x19654..0x19688` (cave payload `0x191EC..0x19688`, 1181 bytes). All existing helpers, custom 4-byte instructions, audio/DSP code, header, section layout, and MOD remain byte-identical.
+- Candidate generation uses `dc04u_firmware_patch.py`: 11 explicit operations + CPU checksum update (`0x021738E6` -> `0x02189028`), output size `621008`, 116 changed ranges / 1060 changed offsets, output SHA-256 `0cbbc2f141a445ae0cd33c8aabe94a0ad2a0c2627c3bbc5e0ca69f3629ca6b12`, parser valid, manifest replay matching. Manifest verification requires complete `operations`, exact `patched_file_offsets`, validated `checksum_updates`, and true `validation` flags; candidate generation checks expected source SHA-256 on read and restricts temp output names to plain basenames. No original firmware/updater bytes were modified and no hardware action was performed.
+- Evidence: `analysis/playback-ui-map.md`, `analysis/playback-state-map.md`, `analysis/playback-info-patch.md`, `tools/playback_info_patch.py`, and `python3 -m unittest discover -s tests -v` (36 tests OK).
+
 ## Open questions
 
 | Area | Open question | Next static probe | Source |
@@ -132,7 +150,12 @@ Original-artifact digests checked at integration:
 | MOD | Whether CPU or updater consumes the MOD load range | Static cross-reference searches for `0x48080000..0x480979CF` and related offsets | `analysis/mod-blob.md` |
 | Updater | Exact wire framing, numeric command values, CRC coverage, ACK/status codes, and key handling | Inspect CIL of `odt_transmit`, `odt_cmd_*`, `crc32`, and message structs; disassemble native exports | `analysis/updater-protocol.md` |
 | Updater | VID/PID, report lengths, endpoints, and interface selection | Static inspection of `DeviceManagement`, `Hid`, `spv40_hid`, and native export call graph | `analysis/updater-protocol.md` |
+| Playback UI | Runtime semantics of vendor custom display helpers (`0x480042A4`, `0x48004088`, `0x48004090`, `0x48004548`) and real clip/color behavior | Static helper semantics proof or separately approved hardware validation | `analysis/playback-ui-map.md`, `analysis/playback-info-patch.md` |
+| Playback state | Initial bit-depth value before first UAC write; exact UAC request IDs mapping to 16/24/32 selectors | Trace startup/BSS and UAC request routing statically; no guessing | `analysis/playback-state-map.md` |
+| Playback state | No combined amp/class field; DAC analog PS and AMP voltage exist separately | Confirm whether any amp-mode label/derivation exists; else keep gain `L/M/H` and placeholders | `analysis/playback-state-map.md`, `analysis/playback-info-patch.md` |
+| Playback state | Sample-rate lookup miss falls back to table index 0 (`44100`/`DOP64`/`DSD64`) | Add validity check only in a future patch if confirmed safe | `analysis/playback-state-map.md`, `analysis/playback-info-patch.md` |
 | Device | Live packet sequencing, acknowledgements, timing, and hardware behavior | Requires separate explicit user approval before any live capture or hardware work | `analysis/updater-protocol.md` |
+| Device | On-device rendering, color order/orientation, updater/device acceptance of modified image, and recovery path | Separate explicitly approved hardware validation/backup plan; not part of this offline change | `analysis/playback-info-patch.md` |
 
 ## Verification
 
@@ -140,6 +163,7 @@ Integration checks run from the repository root:
 
 - `python3 tools/dc04u_firmware.py DC04U_3.76_firmware/DC04U_V3.76.bin --json`
 - `python3 -m unittest discover -s tests -v`
+- `python3 tools/playback_info_patch.py DC04U_3.76_firmware/DC04U_V3.76.bin --temp-root /tmp/opencode --json`
 - `sha256sum DC04U_3.76_firmware/DC04U_V3.76.bin DC04U_3.76_firmware/odt_usb_downloader_v1.2.6.exe`
 
 All referenced analysis, tool, and test files exist in this workspace. See the

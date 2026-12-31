@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 160 80" shape-rendering="crispEdges" text-rendering="geometricPrecision">
+  <!-- flat near-black OLED background, no gradients or glow -->
+  <rect width="160" height="80" fill="#070605"/>
+
+  <!-- header -->
+  <text x="8" y="7.6" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3.8" font-weight="700" letter-spacing="0.45">PLAYBACK</text>
+  <text x="152" y="7.4" text-anchor="end" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3.3" font-weight="700" letter-spacing="0.2">FAST ROLL-OFF</text>
+  <line x1="8" y1="10.5" x2="152" y2="10.5" stroke="#2f281e" stroke-width="0.5"/>
+
+  <!-- left: primary sample rate -->
+  <text x="8" y="18" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3" font-weight="700" letter-spacing="0.4">SAMPLE RATE</text>
+  <text x="7.4" y="36.4" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" letter-spacing="-1">96</text>
+  <text x="31.2" y="36" fill="#ffb000" font-family="DejaVu Sans Mono, monospace" font-size="7.5" font-weight="700" letter-spacing="0.25">kHz</text>
+  <text x="8" y="45" fill="#b9d9e8" font-family="DejaVu Sans Mono, monospace" font-size="4.3" font-weight="700" letter-spacing="0.6">PCM</text>
+
+  <!-- right: bit depth -->
+  <line x1="94" y1="14" x2="94" y2="45" stroke="#2f281e" stroke-width="0.5"/>
+  <text x="100" y="18" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3" font-weight="700" letter-spacing="0.4">BIT DEPTH</text>
+  <text x="100" y="32.4" fill="#ffb000" font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="-0.2">24-BIT</text>
+
+  <!-- division -->
+  <line x1="8" y1="49" x2="152" y2="49" stroke="#2f281e" stroke-width="0.5"/>
+
+  <!-- bottom left: active gain/amp mode -->
+  <text x="8" y="57" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3" font-weight="700" letter-spacing="0.25">GAIN / AMP MODE</text>
+  <text x="8" y="68" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="8.2" font-weight="700" letter-spacing="0.1">CLASS H</text>
+
+  <!-- bottom right: volume -->
+  <line x1="76" y1="53" x2="76" y2="72" stroke="#2f281e" stroke-width="0.5"/>
+  <text x="84" y="57" fill="#8a8172" font-family="DejaVu Sans Mono, monospace" font-size="3" font-weight="700" letter-spacing="0.4">VOLUME</text>
+  <text x="152" y="64.4" text-anchor="end" fill="#f3ebdd" font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700">72</text>
+  <rect x="84" y="68" width="68" height="4" fill="#242018"/>
+  <rect x="84" y="68" width="48.96" height="4" fill="#ffb000"/>
+  <g stroke="#070605" stroke-width="0.5" opacity="0.9">
+    <line x1="101" y1="68" x2="101" y2="72"/>
+    <line x1="118" y1="68" x2="118" y2="72"/>
+    <line x1="135" y1="68" x2="135" y2="72"/>
+  </g>
+</svg>

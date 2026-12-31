@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 160 80" shape-rendering="crispEdges" text-rendering="geometricPrecision">
+  <!-- flat black OLED background -->
+  <rect width="160" height="80" fill="#000000"/>
+
+  <!-- left vertical volume tile -->
+  <rect x="4" y="4" width="24" height="72" fill="#FFB000"/>
+  <g transform="translate(16 40) rotate(-90)">
+    <text x="0" y="2.2" text-anchor="middle" fill="#17110A" font-family="DejaVu Sans Mono, monospace" font-size="6.4" font-weight="700" letter-spacing="0.3">VOL 58</text>
+  </g>
+
+  <!-- format tile -->
+  <rect x="30" y="4" width="24" height="72" fill="#E8F2FF"/>
+  <g transform="translate(42 40) rotate(-90)">
+    <text x="0" y="2.5" text-anchor="middle" fill="#111820" font-family="DejaVu Sans Mono, monospace" font-size="7.2" font-weight="700" letter-spacing="0.7">PCM</text>
+  </g>
+
+  <!-- sample rate tile -->
+  <rect x="56" y="4" width="59" height="34" fill="#FFB000"/>
+  <text x="85.5" y="25.2" text-anchor="middle" fill="#17110A" font-family="DejaVu Sans Mono, monospace" font-size="10.4" font-weight="700" letter-spacing="-0.4">48000</text>
+
+  <!-- bit depth tile -->
+  <rect x="117" y="4" width="39" height="34" fill="#FFB000"/>
+  <text x="136.5" y="26" text-anchor="middle" fill="#17110A" font-family="DejaVu Sans Mono, monospace" font-size="6.5" font-weight="700" letter-spacing="-0.1">24-BIT</text>
+
+  <!-- gain mode tile -->
+  <rect x="56" y="40" width="59" height="36" fill="#FFB000"/>
+  <text x="85.5" y="62.2" text-anchor="middle" fill="#17110A" font-family="DejaVu Sans Mono, monospace" font-size="6.1" font-weight="700" letter-spacing="0.05">GAIN HIGH</text>
+
+  <!-- filter tile -->
+  <rect x="117" y="40" width="39" height="36" fill="#FFB000"/>
+  <text x="136.5" y="62.2" text-anchor="middle" fill="#17110A" font-family="DejaVu Sans Mono, monospace" font-size="7" font-weight="700" letter-spacing="0.1">Fast</text>
+</svg>

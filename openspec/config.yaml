@@ -46,3 +46,9 @@ context: |
 #     archive:
 #       guidance:
 #         - Summarize the archive outcome before finishing
+
+operations:
+  archive:
+    guidance:
+      - For changes using the spec-enchanted schema, read review.md first. If it is missing, its verdict is BLOCKED, or its approval is pending, tell the user and recommend finishing the review before archiving.
+      - For changes using the spec-enchanted schema, never pass --yes to openspec archive while the Review gate task is unchecked.
